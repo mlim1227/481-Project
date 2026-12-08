@@ -1,4 +1,4 @@
-"""TODO: Implement card ranks, suits, cards, and a 52-card deck."""
+"""Card ranks, suits, cards, and a standard 52-card deck."""
 
 import random
 
