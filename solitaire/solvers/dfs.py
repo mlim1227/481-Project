@@ -20,14 +20,35 @@ def _build_solution(parent, goal_key):
     return solution
 
 
-def solve(initial_state, max_states=50000, max_depth=300):
+def _move_priority(state, move):
+    """Lower values are explored first; no legal moves are discarded."""
+    kind = move["type"]
+    if kind in ("tableau_to_foundation", "waste_to_foundation"):
+        return 0
+    if kind == "tableau_to_tableau":
+        column = state.tableau[move["source"]]
+        start = move["start_index"]
+        if start > 0 and not column[start - 1].face_up:
+            return 1  # Reveal a previously hidden card.
+        return 4
+    if kind == "waste_to_tableau":
+        return 2
+    if kind in ("draw_stock", "recycle_stock"):
+        return 3
+    return 5  # Foundation-to-tableau moves can undo progress.
+
+
+def solve(initial_state, max_states=50000, max_depth=300,
+          *, prioritize_moves=True):
     """
     Solve a Solitaire state using Depth-First Search.
 
     Args:
         initial_state: Starting GameState.
         max_states: Maximum number of states to explore.
-        max_depth: Maximum search depth.
+        max_depth: Maximum search depth (None disables the depth limit).
+        prioritize_moves: Use domain-specific sibling ordering. Set False
+            for uninformed DFS using the original legal-move order.
 
     Returns:
         Dictionary containing solution and search statistics.
@@ -65,6 +86,7 @@ def solve(initial_state, max_states=50000, max_depth=300):
 
     states_explored = 0
     reason = "frontier_exhausted"
+    depth_cutoff = False
 
     while frontier:
 
@@ -94,10 +116,15 @@ def solve(initial_state, max_states=50000, max_depth=300):
                 "reason": "solved"
             }
 
-        if depth >= max_depth:
+        moves = get_legal_moves(current_state)
+
+        if max_depth is not None and depth >= max_depth:
+            if moves:
+                depth_cutoff = True
             continue
 
-        moves = get_legal_moves(current_state)
+        if prioritize_moves:
+            moves.sort(key=lambda move: _move_priority(current_state, move))
 
         for move in reversed(moves):
 
@@ -117,6 +144,9 @@ def solve(initial_state, max_states=50000, max_depth=300):
                 next_key,
                 next_depth
             ))
+
+    if reason == "frontier_exhausted" and depth_cutoff:
+        reason = "max_depth"
 
     return {
         "algorithm": "DFS",

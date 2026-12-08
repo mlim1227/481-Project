@@ -106,3 +106,32 @@ def test_game_is_won_when_all_foundations_are_complete():
             )
 
     assert state.is_won() is True
+
+
+def test_state_key_includes_card_visibility():
+    state = GameState(stock=[Card("Hearts", "Ace", False)])
+    copy = state.copy()
+    copy.stock[0].face_up = True
+    assert copy.get_key() != state.get_key()
+    assert not state.stock[0].face_up
+
+
+def test_state_key_includes_stock_order():
+    state = GameState(stock=[Card("Hearts", "Ace"), Card("Clubs", "2")])
+    copy = state.copy()
+    copy.stock.reverse()
+    assert copy.get_key() != state.get_key()
+
+
+def test_state_copy_has_independent_cards_in_all_piles():
+    state = GameState(stock=[Card("Hearts", "2")],
+                      waste=[Card("Clubs", "2", True)])
+    state.tableau[0] = [Card("Spades", "King", True)]
+    state.foundations["Diamonds"] = [Card("Diamonds", "Ace", True)]
+    before = state.get_key()
+    copy = state.copy()
+    for card in (copy.stock[0], copy.waste[0], copy.tableau[0][0],
+                 copy.foundations["Diamonds"][0]):
+        card.face_up = not card.face_up
+    assert state.get_key() == before
+    assert copy.get_key() != before

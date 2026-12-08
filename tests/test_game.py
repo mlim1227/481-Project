@@ -90,15 +90,17 @@ def test_recycling_stock():
 
     state = game.get_state()
 
-    # Draw three cards
-    game.draw_card()
-    game.draw_card()
-    game.draw_card()
+    original_order = state.get_key()
 
-    assert len(state.waste) == 3
+    # Exhaust the stock before recycling.
+    for _ in range(24):
+        game.draw_card()
 
-    # Return them to the stock
-    game.recycle_stock()
+    assert len(state.waste) == 24
+
+    # Return them to the stock in their original draw order.
+    assert game.recycle_stock() is True
+    assert state.get_key() == original_order
 
     assert len(state.waste) == 0
     assert len(state.stock) == 24
@@ -141,3 +143,12 @@ def test_game_is_not_won_at_start():
     game = SolitaireGame(seed=42)
 
     assert game.is_won() is False
+
+
+def test_cannot_recycle_nonempty_stock():
+    game = SolitaireGame(seed=42)
+    game.draw_card()
+    before = game.state.get_key()
+
+    assert game.recycle_stock() is False
+    assert game.state.get_key() == before
