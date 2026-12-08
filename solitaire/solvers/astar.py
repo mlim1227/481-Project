@@ -169,5 +169,5 @@ def solve(initial_state, max_states=50000, max_depth=None):
         "solution_length": None,
         "states_explored": states_explored,
         "runtime": perf_counter() - start_time,
-        "reason": "Not Solved"
+        "reason": reason
     }

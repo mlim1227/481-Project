@@ -154,7 +154,7 @@ def test_seeded_full_game_solution(solve):
     assert state.get_key() == before
 
 
-@pytest.mark.xfail(strict=True, reason="A* returns a hard-coded failure reason")
+# @pytest.mark.xfail(strict=True, reason="A* returns a hard-coded failure reason")
 @pytest.mark.parametrize("expected", ["max_states", "frontier_exhausted"])
 def test_astar_reports_specific_failure_reason(expected):
     # The A* implementation is owned by another teammate.
