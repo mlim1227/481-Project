@@ -1,2 +1,4 @@
 pygame>=2.5,<3
 pytest>=8,<10
+
+matplotlib>=3.7,<4

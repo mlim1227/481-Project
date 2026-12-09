@@ -1,13 +1,12 @@
 # Tests
 
-From the repository root, run:
+Run `python -m pytest -q` from the project root. Includes the 59 original
+card/game/state/rule tests, plus solver, benchmark, plotting and headless
+Pygame integration tests. The near-win fixtures verify legal solution replay,
+not the solve rate of randomly dealt games. The benchmark uses separate
+full seeded deals.
 
-```sh
-python -m pytest -q
-```
-
-The suite covers cards, initial dealing, game state copying, legal moves,
-controller consistency, DFS, BFS, A*, and Greedy search. Solver tests include
-known wins, search limits, cycle termination, and solution replay.
-Two strict expected failures document the existing A* failure-reason issue;
-see `docs/role1_notes.md` for details.
+The research extension adds test_heuristics.py and test_failure_analysis.py,
+covering weight validation, admissibility on known near-win states, bounded
+traces, cycle diagnostics, best-progress path replay, repeatable exports and
+plots. Tests do not imply optimal heuristic weights on random deals.

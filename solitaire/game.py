@@ -66,8 +66,7 @@ class SolitaireGame:
     # Move all waste cards back into the stock
     def recycle_stock(self):
 
-        # Recycling is only legal after the stock has been exhausted.
-        if self.state.stock or not self.state.waste:
+        if len(self.state.waste) == 0:
             return False
 
         # Move cards back in reverse order

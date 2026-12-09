@@ -1,0 +1,81 @@
+{
+  "seeds": [
+    100,
+    101,
+    102,
+    103,
+    104,
+    105,
+    106,
+    107,
+    108,
+    109
+  ],
+  "profiles": {
+    "Greedy / balanced": {
+      "solver": "Greedy",
+      "weights": {
+        "remaining": 4,
+        "hidden": 3,
+        "stock": 1
+      }
+    },
+    "Greedy / foundation": {
+      "solver": "Greedy",
+      "weights": {
+        "remaining": 8,
+        "hidden": 3,
+        "stock": 1
+      }
+    },
+    "Greedy / hidden": {
+      "solver": "Greedy",
+      "weights": {
+        "remaining": 4,
+        "hidden": 8,
+        "stock": 1
+      }
+    },
+    "Greedy / stock": {
+      "solver": "Greedy",
+      "weights": {
+        "remaining": 4,
+        "hidden": 3,
+        "stock": 5
+      }
+    },
+    "Greedy / equal": {
+      "solver": "Greedy",
+      "weights": {
+        "remaining": 1,
+        "hidden": 1,
+        "stock": 1
+      }
+    },
+    "A* / remaining+stock": {
+      "solver": "A*",
+      "weights": {
+        "remaining": 1,
+        "hidden": 0,
+        "stock": 1
+      }
+    },
+    "A* / remaining-only": {
+      "solver": "A*",
+      "weights": {
+        "remaining": 1,
+        "hidden": 0,
+        "stock": 0
+      }
+    }
+  },
+  "max_states": 500,
+  "time_limit_seconds": 3.0,
+  "trace_limit": 75,
+  "python": "3.12.2",
+  "platform": "macOS-14.4.1-arm64-arm-64bit",
+  "information": "full",
+  "memory": "peak traced Python allocations, includes trace collection",
+  "runtime": "wall time with tracing and diagnostics enabled",
+  "traces": "first N non-stale expansions per run, not a continuous playback path"
+}

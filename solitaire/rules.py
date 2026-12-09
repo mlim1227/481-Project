@@ -1,4 +1,4 @@
-"""Legal move generation and application for Klondike Solitaire."""
+"""TODO: Implement legal move generation and applying moves to a state."""
 
 
 from solitaire.cards import Card
@@ -6,16 +6,14 @@ from solitaire.cards import Card
 
 #check whether a card can be placed on another tableau card
 def can_place_on_tableau(card, destination):
-
     if not card.face_up:
         return False
+    if destination is not None and not destination.face_up:
+        return False
 
-    # an empty column can only accept a King
+    # ann empty column can only accept a King
     if destination is None:
         return card.rank == "King"
-
-    if not destination.face_up:
-        return False
 
     #not same color
     if card.color == destination.color:
@@ -27,7 +25,6 @@ def can_place_on_tableau(card, destination):
 
 #check whether a card can be placed in a foundation
 def can_place_on_foundation(card, foundation):
-
     if not card.face_up:
         return False
 
@@ -298,7 +295,7 @@ def can_move_foundation_to_tableau(state, suit, destination):
     column = state.tableau[destination]
 
     if len(column) == 0:
-        return can_place_on_tableau(card, None)
+        return card.rank == "King"
 
     return can_place_on_tableau(card, column[-1])
 

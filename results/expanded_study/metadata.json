@@ -1,0 +1,89 @@
+{
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19,
+    20,
+    21,
+    22,
+    23,
+    24,
+    25,
+    26,
+    27,
+    28,
+    29,
+    30,
+    31,
+    32,
+    33,
+    34,
+    35,
+    36,
+    37,
+    38,
+    39,
+    40,
+    41,
+    42,
+    43,
+    44,
+    45,
+    46,
+    47,
+    48,
+    49
+  ],
+  "profiles": {
+    "BFS": {
+      "solver": "BFS",
+      "weights": null
+    },
+    "DFS": {
+      "solver": "DFS",
+      "weights": null
+    },
+    "A*": {
+      "solver": "A*",
+      "weights": {
+        "remaining": 1,
+        "hidden": 0,
+        "stock": 1
+      }
+    },
+    "Greedy": {
+      "solver": "Greedy",
+      "weights": {
+        "remaining": 4,
+        "hidden": 3,
+        "stock": 1
+      }
+    }
+  },
+  "max_states": 300,
+  "time_limit_seconds": 3.0,
+  "trace_limit": 50,
+  "python": "3.12.2",
+  "platform": "macOS-14.4.1-arm64-arm-64bit",
+  "information": "full",
+  "memory": "peak traced Python allocations, includes trace collection",
+  "runtime": "wall time with tracing and diagnostics enabled",
+  "traces": "first N non-stale expansions per run, not a continuous playback path"
+}

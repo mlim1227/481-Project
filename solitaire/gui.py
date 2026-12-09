@@ -1,25 +1,29 @@
-"""Graphical interface for human and algorithm-played Klondike Solitaire."""
 
-import threading
+"""Improved graphical interface for Klondike Solitaire."""
+
 import pygame
+from collections import deque
+from queue import Empty, Queue
+from threading import Event, Thread
+
+from solitaire.solvers import SOLVERS
+from solitaire.solvers.measurement import measure
 
 from solitaire.game import SolitaireGame
+
 from solitaire.rules import (
     move_tableau_sequence,
     move_tableau_to_foundation,
     move_waste_to_tableau,
     move_waste_to_foundation,
     move_foundation_to_tableau,
-    apply_move,
+    apply_move, get_legal_moves
 )
 
-from solitaire.solvers.bfs import solve as solve_bfs
-from solitaire.solvers.dfs import solve as solve_dfs
-from solitaire.solvers.astar import solve as solve_astar
-from solitaire.solvers.greedy import solve as solve_greedy
 
-
-WIDTH = 900
+# Window settings
+BOARD_WIDTH = 900
+WIDTH = 1195
 HEIGHT = 760
 
 CARD_WIDTH = 80
@@ -30,8 +34,6 @@ WHITE = (255, 255, 255)
 RED = (210, 30, 30)
 BLACK = (20, 20, 20)
 GOLD = (255, 210, 40)
-BLUE = (40, 70, 150)
-LIGHT_GREEN = (190, 225, 195)
 
 SUITS = ["Hearts", "Diamonds", "Clubs", "Spades"]
 
@@ -42,93 +44,59 @@ SUIT_SYMBOLS = {
     "Spades": "♠"
 }
 
-SOLVERS = {
-    "bfs": solve_bfs,
-    "dfs": solve_dfs,
-    "astar": solve_astar,
-    "greedy": solve_greedy
-}
-
-ALGORITHM_NAMES = {
-    "bfs": "Breadth-First Search",
-    "dfs": "Depth-First Search",
-    "astar": "A* Search",
-    "greedy": "Greedy Best-First Search"
-}
-
 
 class SolitaireGUI:
 
-    def __init__(self, mode="human", seed=None):
+    def __init__(self):
 
         pygame.init()
 
         self.screen = pygame.display.set_mode((WIDTH, HEIGHT))
+
         pygame.display.set_caption("Solitaire Solver")
 
         self.clock = pygame.time.Clock()
 
         self.font = pygame.font.SysFont("Arial", 22)
         self.small_font = pygame.font.SysFont("Arial", 16)
-        self.card_font = pygame.font.SysFont("Arial", 16, bold=True)
-        self.title_font = pygame.font.SysFont("Arial", 24, bold=True)
-        self.corner_font = pygame.font.SysFont("Arial", 17, bold=True)
-        self.center_suit_font = pygame.font.SysFont("DejaVu Sans", 43)
-        self.back_font = pygame.font.SysFont("Arial", 20, bold=True)
 
-        self.mode = mode
-        self.seed = seed
+        self.game = SolitaireGame()
 
-        self.game = SolitaireGame(seed=seed)
+        # Stores the currently selected card or sequence
         self.selected = None
 
         self.running = True
-        self.return_to_menu = False
+        self.algorithm = "BFS"
+        self.solver_status = "Ready"
+        self.worker = None
+        self.cancel_event = Event()
+        self.solver_queue = Queue()
+        self.solution = deque()
+        self.measured = None
+        self.auto_play = False
+        self.next_play_at = 0
+        self.played = 0
+        self.solver_buttons = {
+            "BFS": pygame.Rect(918, 92, 125, 38),
+            "DFS": pygame.Rect(1050, 92, 125, 38),
+            "A*": pygame.Rect(918, 138, 125, 38),
+            "Greedy": pygame.Rect(1050, 138, 125, 38),
+            "Solve": pygame.Rect(918, 205, 125, 42),
+            "Stop": pygame.Rect(1050, 205, 125, 42),
+            "Next move": pygame.Rect(918, 260, 125, 42),
+            "Auto play": pygame.Rect(1050, 260, 125, 42),
+        }
 
-        # Algorithm playback state.
-        self.solver_result = None
-        self.solver_done = False
-        self.searching = False
+    # Draw text on the screen
+    def draw_text(self, text, x, y, color=WHITE):
 
-        self.solution = []
-        self.playback_index = 0
-        self.playing = True
+        image = self.font.render(str(text), True, color)
 
-        self.playback_delay = 700
-        self.last_playback_time = 0
-
-        self.search_thread = None
-        self.search_generation = 0
-
-        if self.mode != "human":
-            self.start_solver()
-
-    def draw_text(self, text, x, y, color=WHITE, font=None):
-        font = font or self.font
-        image = font.render(str(text), True, color)
         self.screen.blit(image, (x, y))
 
-    def draw_button(self, text, rectangle, color=BLUE):
-        pygame.draw.rect(
-            self.screen,
-            color,
-            rectangle,
-            border_radius=6
-        )
-
-        pygame.draw.rect(
-            self.screen,
-            WHITE,
-            rectangle,
-            width=1,
-            border_radius=6
-        )
-
-        image = self.small_font.render(text, True, WHITE)
-        image_rect = image.get_rect(center=rectangle.center)
-        self.screen.blit(image, image_rect)
-
+    # Draw an empty card position
     def draw_empty_slot(self, x, y, selected=False):
+
         pygame.draw.rect(
             self.screen,
             (20, 85, 55),
@@ -138,6 +106,7 @@ class SolitaireGUI:
         )
 
         if selected:
+
             pygame.draw.rect(
                 self.screen,
                 GOLD,
@@ -146,95 +115,45 @@ class SolitaireGUI:
                 border_radius=6
             )
 
-    
+    # Draw an individual card
     def draw_card(self, card, x, y, selected=False):
 
-        rectangle = pygame.Rect(x, y, CARD_WIDTH, CARD_HEIGHT)
+        rectangle = (x, y, CARD_WIDTH, CARD_HEIGHT)
 
         if card.face_up:
 
-            # Card background
             pygame.draw.rect(
                 self.screen,
-                (245, 245, 240),
+                WHITE,
                 rectangle,
-                border_radius=7
+                border_radius=6
             )
 
-            # Outer border
             pygame.draw.rect(
                 self.screen,
-                (35, 35, 35),
+                BLACK,
                 rectangle,
                 1,
-                border_radius=7
+                border_radius=6
             )
 
-            color = RED if card.color == "red" else BLACK
+            if card.color == "red":
+                color = RED
+            else:
+                color = BLACK
+
             symbol = SUIT_SYMBOLS[card.suit]
 
-            rank_labels = {
-                "Ace": "A",
-                "Jack": "J",
-                "Queen": "Q",
-                "King": "K"
-            }
-
-            rank = rank_labels.get(card.rank, str(card.rank))
-
-            # Top-left rank
-            self.draw_text(
-                rank,
-                x + 6,
-                y + 4,
-                color,
-                self.corner_font
-            )
-
-            # Top-left suit
-            suit_image = self.corner_font.render(symbol, True, color)
-            self.screen.blit(suit_image, (x + 6, y + 22))
-
-            # Center suit symbol
-            center_image = self.center_suit_font.render(
-                symbol,
-                True,
-                color
-            )
-
-            center_rect = center_image.get_rect(
-                center=(x + CARD_WIDTH // 2, y + CARD_HEIGHT // 2 + 3)
-            )
-
-            self.screen.blit(center_image, center_rect)
-
-            # Bottom-right rank and suit, rotated 180 degrees
-            bottom_rank = self.corner_font.render(rank, True, color)
-            bottom_suit = self.corner_font.render(symbol, True, color)
-
-            bottom_rank = pygame.transform.rotate(bottom_rank, 180)
-            bottom_suit = pygame.transform.rotate(bottom_suit, 180)
-
-            self.screen.blit(
-                bottom_rank,
-                (x + CARD_WIDTH - bottom_rank.get_width() - 6,
-                y + CARD_HEIGHT - bottom_rank.get_height() - 4)
-            )
-
-            self.screen.blit(
-                bottom_suit,
-                (x + CARD_WIDTH - bottom_suit.get_width() - 6,
-                y + CARD_HEIGHT - bottom_suit.get_height() - 22)
-            )
+            self.draw_text(card.rank, x + 6, y + 5, color)
+            self.draw_text(symbol, x + 6, y + 35, color)
 
         else:
 
-            # Card back
             pygame.draw.rect(
                 self.screen,
                 (35, 65, 145),
                 rectangle,
-                border_radius=7
+                border_radius=6
             )
 
             pygame.draw.rect(
@@ -242,34 +161,12 @@ class SolitaireGUI:
                 WHITE,
                 rectangle,
                 2,
-                border_radius=7
+                border_radius=6
             )
 
-            # Inner decorative border
-            inner_rect = pygame.Rect(
-                x + 5,
-                y + 5,
-                CARD_WIDTH - 10,
-                CARD_HEIGHT - 10
-            )
+            self.draw_text("SOL", x + 19, y + 43, WHITE)
 
-            pygame.draw.rect(
-                self.screen,
-                (180, 195, 235),
-                inner_rect,
-                1,
-                border_radius=5
-            )
-
-            self.draw_text(
-                "SOL",
-                x + 22,
-                y + 43,
-                WHITE,
-                self.back_font
-            )
-
-        # Selection highlight
+        # Highlight selected cards
         if selected:
 
             pygame.draw.rect(
@@ -277,10 +174,10 @@ class SolitaireGUI:
                 GOLD,
                 rectangle,
                 4,
-                border_radius=7
+                border_radius=6
             )
 
-
+    # Draw the stock and waste piles
     def draw_stock_and_waste(self):
 
         state = self.game.get_state()
@@ -289,12 +186,22 @@ class SolitaireGUI:
         waste_x = 135
         top_y = 35
 
-        if state.stock:
-            self.draw_card(state.stock[-1], stock_x, top_y)
+        if len(state.stock) > 0:
+
+            self.draw_card(
+                state.stock[-1],
+                stock_x,
+                top_y
+            )
+
         else:
+
             self.draw_empty_slot(stock_x, top_y)
 
-        if state.waste:
+        # Draw the waste pile
+        if len(state.waste) > 0:
+
+            card = state.waste[-1]
 
             selected = (
                 self.selected is not None
@@ -302,22 +209,27 @@ class SolitaireGUI:
             )
 
             self.draw_card(
-                state.waste[-1],
+                card,
                 waste_x,
                 top_y,
                 selected
             )
+
         else:
+
             self.draw_empty_slot(waste_x, top_y)
 
         self.draw_text("STOCK", stock_x, 150)
         self.draw_text("WASTE", waste_x, 150)
 
+    # Draw the four foundation piles
     def draw_foundations(self):
 
         state = self.game.get_state()
 
-        for index, suit in enumerate(SUITS):
+        for index in range(4):
+
+            suit = SUITS[index]
 
             x = 475 + index * 105
             y = 35
@@ -330,34 +242,57 @@ class SolitaireGUI:
                 and self.selected[1] == suit
             )
 
-            if foundation:
-                self.draw_card(foundation[-1], x, y, selected)
+            if len(foundation) > 0:
+
+                self.draw_card(
+                    foundation[-1],
+                    x,
+                    y,
+                    selected
+                )
+
             else:
 
                 self.draw_empty_slot(x, y, selected)
 
                 symbol = SUIT_SYMBOLS[suit]
-                color = RED if suit in ["Hearts", "Diamonds"] else BLACK
 
-                self.draw_text(symbol, x + 29, y + 38, color)
+                if suit in ["Hearts", "Diamonds"]:
+                    color = RED
+                else:
+                    color = BLACK
+
+                self.draw_text(
+                    symbol,
+                    x + 29,
+                    y + 38,
+                    color
+                )
 
             self.draw_text(suit[:4], x + 10, 150)
 
+    # Calculate the vertical position of each card
     def get_card_positions(self, column):
 
         positions = []
+
         current_y = 190
+        # Keep unusually long tableau columns above the restart controls.
+        spacing = sum(30 if card.face_up else 22 for card in column[:-1])
+        scale = min(1.0, (650 - 190 - CARD_HEIGHT) / max(1, spacing))
 
         for card in column:
-            positions.append(current_y)
+
+            positions.append(round(current_y))
 
             if card.face_up:
-                current_y += 30
+                current_y += 30 * scale
             else:
-                current_y += 22
+                current_y += 22 * scale
 
         return positions
 
+    # Draw the seven tableau columns
     def draw_tableau(self):
 
         state = self.game.get_state()
@@ -365,292 +300,286 @@ class SolitaireGUI:
         for column_number in range(7):
 
             column = state.tableau[column_number]
+
             x = 35 + column_number * 120
 
-            if not column:
+            if len(column) == 0:
+
                 self.draw_empty_slot(x, 190)
-                continue
-
-            positions = self.get_card_positions(column)
-
-            for card_number, card in enumerate(column):
-
-                selected = (
-                    self.selected is not None
-                    and self.selected[0] == "tableau"
-                    and self.selected[1] == column_number
-                    and card_number >= self.selected[2]
-                )
-
-                self.draw_card(
-                    card,
-                    x,
-                    positions[card_number],
-                    selected
-                )
-
-    def draw_game_controls(self):
-
-        self.draw_button(
-            "BACK TO MENU",
-            pygame.Rect(25, 700, 125, 40)
-        )
-
-        self.draw_button(
-            "RESTART",
-            pygame.Rect(165, 700, 110, 40)
-        )
-
-        if self.mode == "human":
-            return
-
-        if self.searching:
-            self.draw_text(
-                f"Running {ALGORITHM_NAMES[self.mode]}...",
-                315,
-                630,
-                GOLD
-            )
-            return
-
-        if self.solver_done and self.solver_result:
-
-            if self.solver_result["solved"]:
-
-                self.draw_text(
-                    f"Move: {self.playback_index}/{len(self.solution)}",
-                    315,
-                    610,
-                    WHITE
-                )
-
-                self.draw_text(
-                    f"Speed: {self.playback_delay} ms per move",
-                    315,
-                    635,
-                    LIGHT_GREEN,
-                    self.small_font
-                )
-
-                self.draw_button(
-                    "PAUSE" if self.playing else "PLAY",
-                    pygame.Rect(315, 680, 90, 40)
-                )
-
-                self.draw_button(
-                    "STEP",
-                    pygame.Rect(420, 680, 75, 40)
-                )
-
-                self.draw_button(
-                    "SPEED +",
-                    pygame.Rect(510, 680, 90, 40)
-                )
-
-                self.draw_button(
-                    "SPEED -",
-                    pygame.Rect(615, 680, 90, 40)
-                )
 
             else:
-                self.draw_text(
-                    "No solution found within the search limits.",
-                    315,
-                    630,
-                    GOLD
-                )
 
-    
-    def draw_solver_results(self):
+                positions = self.get_card_positions(column)
 
-        if self.mode == "human" or not self.solver_done:
-            return
+                for card_number in range(len(column)):
 
-        if not self.solver_result:
-            return
+                    card = column[card_number]
 
-        result = self.solver_result
+                    selected = False
 
-        self.draw_text(
-            f"Algorithm: {result['algorithm']}",
-            35,
-            555,
-            WHITE,
-            self.small_font
+                    # Highlight the selected sequence
+                    if (
+                        self.selected is not None
+                        and self.selected[0] == "tableau"
+                        and self.selected[1] == column_number
+                        and card_number >= self.selected[2]
+                    ):
+                        selected = True
+
+                    self.draw_card(
+                        card,
+                        x,
+                        positions[card_number],
+                        selected
+                    )
+
+    # Draw the restart button
+    def draw_restart_button(self):
+
+        rectangle = (745, 700, 120, 40)
+
+        pygame.draw.rect(
+            self.screen,
+            (40, 70, 150),
+            rectangle,
+            border_radius=6
         )
 
-        self.draw_text(
-            f"States explored: {result['states_explored']:,}",
-            35,
-            580,
-            WHITE,
-            self.small_font
-        )
+        self.draw_text("RESTART", 763, 708)
 
-        self.draw_text(
-            f"Runtime: {result['runtime']:.3f} seconds",
-            35,
-            605,
-            WHITE,
-            self.small_font
-        )
-
-        status = "Solved" if result["solved"] else "Not Solved"
-
-        self.draw_text(
-            f"Result: {status}",
-            35,
-            630,
-            LIGHT_GREEN if result["solved"] else GOLD,
-            self.small_font
-        )
-
-        if result["solved"] and self.playback_index == len(self.solution):
-            self.draw_text(
-                "SOLUTION PLAYBACK COMPLETE",
-                315,
-                555,
-                GOLD,
-                self.small_font
-            )
-
-
+    # Draw the complete board
     def draw_board(self):
 
         self.screen.fill(GREEN)
 
-        if self.mode != "human":
-            self.draw_text(
-                ALGORITHM_NAMES[self.mode],
-                350,
-                10,
-                GOLD,
-                self.title_font
-            )
-
         self.draw_stock_and_waste()
+
         self.draw_foundations()
+
         self.draw_tableau()
 
-        self.draw_game_controls()
-        self.draw_solver_results()
+        self.draw_restart_button()
+        self.draw_solver_panel()
 
         if self.game.is_won():
-            self.draw_text("YOU WON!", 390, 520, GOLD)
+
+            self.draw_text(
+                "YOU WON!",
+                390,
+                650,
+                GOLD
+            )
 
         pygame.display.flip()
 
-    # ---------------------------------------------------------
-    # Algorithm execution and playback
-    # ---------------------------------------------------------
+    def draw_solver_panel(self):
+        """Display controls and metrics without covering the playing board."""
+        pygame.draw.rect(self.screen, (18, 53, 43), (BOARD_WIDTH, 0, WIDTH-BOARD_WIDTH, HEIGHT))
+        self.draw_text("AI SOLVER", 918, 28)
+        self.screen.blit(self.small_font.render("Choose a search algorithm", True, WHITE), (918, 64))
+        for name, rect in self.solver_buttons.items():
+            enabled = self.button_enabled(name)
+            color = (40, 70, 150) if enabled else (56, 76, 70)
+            if name == self.algorithm:
+                color = (28, 110, 90)
+            if name == "Auto play" and self.auto_play:
+                color = (28, 110, 90)
+            pygame.draw.rect(self.screen, color, rect, border_radius=6)
+            if name == self.algorithm:
+                pygame.draw.rect(self.screen, GOLD, rect, 2, border_radius=6)
+            label = "Pause" if name == "Auto play" and self.auto_play else name
+            image = self.small_font.render(label, True, WHITE if enabled else (170, 180, 175))
+            self.screen.blit(image, image.get_rect(center=rect.center))
+
+        def small(text, y, color=WHITE):
+            self.screen.blit(self.small_font.render(text, True, color), (918, y))
+
+        small("Limit: 5,000 states / 10 seconds", 324)
+        small("Full-information search", 347)
+        pygame.draw.line(self.screen, (90, 130, 110), (918, 381), (1175, 381))
+        self.draw_text("RESULT", 918, 397)
+        small("Status: " + self.solver_status, 432, GOLD)
+        if self.measured is None:
+            values = ["Runtime: —", "Peak Python memory: —", "States explored: —",
+                      "States generated: —", "Solution moves: —", "Moves played: —"]
+        else:
+            r = self.measured.result
+            values = [
+                f"Runtime: {r.runtime_seconds:.3f} s",
+                f"Peak Python memory: {self.measured.peak_memory_bytes / 2**20:.2f} MiB",
+                f"States explored: {r.states_explored:,}",
+                f"States generated: {r.states_generated:,}",
+                f"Solution moves: {len(r.moves) if r.solved else '—'}",
+                f"Moves played: {self.played}",
+            ]
+        for i, value in enumerate(values):
+            small(value, 463 + i * 26)
+        small("Board clicks clear the solution.", 650)
+        small("A limit is not proof of no solution.", 675)
+        small("Restart: R   |   Stop: Esc", 700)
+
+    def button_enabled(self, name):
+        busy = self.worker is not None
+        if name in SOLVERS or name == "Solve":
+            return not busy and not self.auto_play
+        if name == "Stop":
+            return busy or self.auto_play or bool(self.solution)
+        return not busy and bool(self.solution)
+
+    def clear_solution(self, status="Ready"):
+        self.solution.clear()
+        self.auto_play = False
+        self.measured = None
+        self.played = 0
+        self.solver_status = status
+
+    def restart(self):
+        if self.worker is not None:
+            self.stop_solver()
+            return
+        self.clear_solution()
+        self.game = SolitaireGame()
+        self.selected = None
 
     def start_solver(self):
-
-        solver = SOLVERS[self.mode]
-
-        self.search_generation += 1
-        generation = self.search_generation
-
-        starting_state = self.game.get_state().copy()
-
-        self.searching = True
-        self.solver_done = False
-        self.solver_result = None
-
-        self.solution = []
-        self.playback_index = 0
-        self.playing = True
-
-        def worker():
-
-            result = solver(starting_state)
-
-            # Only accept results from the current search.
-            if generation == self.search_generation:
-                self.solver_result = result
-                self.solution = result["solution"]
-                self.solver_done = True
-                self.searching = False
-                self.last_playback_time = pygame.time.get_ticks()
-
-        self.search_thread = threading.Thread(
-            target=worker,
-            daemon=True
-        )
-
-        self.search_thread.start()
-
-    def advance_playback(self):
-
-        if not self.solver_done:
+        if self.worker is not None:
             return
+        self.clear_solution("Searching...")
+        self.selected = None
+        self.cancel_event.clear()
+        initial = self.game.get_state().copy()
+        solver = SOLVERS[self.algorithm]
 
-        if self.playback_index >= len(self.solution):
-            self.playing = False
+        def run_solver():
+            try:
+                result = measure(solver, initial, max_states=5000, time_limit=10.0,
+                                 cancelled=self.cancel_event.is_set)
+                self.solver_queue.put((result, None))
+            except Exception as error:
+                self.solver_queue.put((None, str(error)))
+
+        self.worker = Thread(target=run_solver, daemon=True)
+        self.worker.start()
+
+    def stop_solver(self):
+        if self.worker is not None:
+            self.cancel_event.set()
+            self.solver_status = "Stopping..."
+        else:
+            self.auto_play = False
+            self.solution.clear()
+            self.solver_status = "Stopped"
+
+    def poll_solver(self):
+        if self.worker is None:
             return
-
-        move = self.solution[self.playback_index]
-
-        # apply_move returns a new state, leaving the old state unchanged.
-        new_state = apply_move(
-            self.game.get_state(),
-            move
-        )
-
-        self.game.state = new_state
-
-        self.playback_index += 1
-
-        if self.playback_index >= len(self.solution):
-            self.playing = False
-
-    def update_playback(self):
-
-        if not self.playing or not self.solver_done:
+        try:
+            measured, error = self.solver_queue.get_nowait()
+        except Empty:
             return
+        self.worker.join()
+        self.worker = None
+        if error:
+            self.solver_status = "Solver error"
+            print("Solver error:", error)
+            return
+        self.measured = measured
+        result = measured.result
+        if self.cancel_event.is_set():
+            self.solver_status = "Cancelled"
+            return
+        self.solver_status = {
+            "solved": "Solution found", "exhausted": "Search exhausted",
+            "state_limit": "State limit reached", "time_limit": "Time limit reached",
+            "cancelled": "Cancelled",
+        }[result.status]
+        if result.solved:
+            self.solution.extend(result.moves)
+            if self.game.is_won():
+                self.solver_status = "Already won"
 
-        current_time = pygame.time.get_ticks()
+    def play_next_move(self):
+        if self.worker is not None or not self.solution:
+            return
+        move = self.solution.popleft()
+        state = self.game.get_state()
+        if move not in get_legal_moves(state):
+            self.clear_solution("Solution no longer valid")
+            return
+        self.game.state = apply_move(state, move)
+        self.selected = None
+        self.played += 1
+        self.solver_status = "Playing solution"
+        if not self.solution:
+            self.auto_play = False
+            self.solver_status = "Won!" if self.game.is_won() else "Incomplete solution"
 
-        if current_time - self.last_playback_time >= self.playback_delay:
+    def handle_solver_click(self, position):
+        for name, rect in self.solver_buttons.items():
+            if not rect.collidepoint(position) or not self.button_enabled(name):
+                continue
+            if name in SOLVERS:
+                if name != self.algorithm:
+                    self.clear_solution()
+                    self.algorithm = name
+            elif name == "Solve":
+                self.start_solver()
+            elif name == "Stop":
+                self.stop_solver()
+            elif name == "Next move":
+                self.auto_play = False
+                self.play_next_move()
+            elif name == "Auto play":
+                self.auto_play = not self.auto_play
+                self.next_play_at = pygame.time.get_ticks()
+            break
 
-            self.advance_playback()
-            self.last_playback_time = current_time
-
-    # ---------------------------------------------------------
-    # Human gameplay
-    # ---------------------------------------------------------
-
+    # Handle a click on the stock
     def handle_stock_click(self):
 
         self.game.draw_card()
+
         self.selected = None
 
+    # Handle a click on the waste pile
     def handle_waste_click(self):
 
         state = self.game.get_state()
 
-        if not state.waste:
+        if len(state.waste) == 0:
             return
 
         self.selected = ("waste", None, None)
 
+    # Handle a click on a foundation
     def handle_foundation_click(self, suit):
 
         state = self.game.get_state()
 
+        # If nothing is selected, select the foundation card
         if self.selected is None:
 
-            if state.foundations[suit]:
-                self.selected = ("foundation", suit, None)
+            if len(state.foundations[suit]) > 0:
+
+                self.selected = (
+                    "foundation",
+                    suit,
+                    None
+                )
 
             return
 
         source_type = self.selected[0]
+
         moved = False
 
+        # Move waste card to foundation
         if source_type == "waste":
-            moved = move_waste_to_foundation(state)
 
+            if state.waste and state.waste[-1].suit == suit:
+                moved = move_waste_to_foundation(state)
+
+        # Move tableau card to foundation
         elif source_type == "tableau":
 
             column_number = self.selected[1]
@@ -658,11 +587,13 @@ class SolitaireGUI:
 
             column = state.tableau[column_number]
 
+            # Only the top tableau card can enter a foundation
             if start_index == len(column) - 1:
 
                 card = column[-1]
 
                 if card.suit == suit:
+
                     moved = move_tableau_to_foundation(
                         state,
                         column_number
@@ -671,20 +602,35 @@ class SolitaireGUI:
         if moved:
             self.selected = None
 
-        elif state.foundations[suit]:
-            self.selected = ("foundation", suit, None)
+        else:
+            # Allow selecting a different foundation
+            if len(state.foundations[suit]) > 0:
 
+                self.selected = (
+                    "foundation",
+                    suit,
+                    None
+                )
+
+    # Handle a click on a tableau column
     def handle_tableau_click(self, column_number, mouse_y):
 
         state = self.game.get_state()
+
         destination = state.tableau[column_number]
+        positions = self.get_card_positions(destination)
+        bottom = (positions[-1] if positions else 190) + CARD_HEIGHT
+        if not 190 <= mouse_y <= bottom:
+            return
 
         moved = False
 
+        # Try moving the selected card or sequence
         if self.selected is not None:
 
             source_type = self.selected[0]
 
+            # Move a waste card to tableau
             if source_type == "waste":
 
                 moved = move_waste_to_tableau(
@@ -692,12 +638,14 @@ class SolitaireGUI:
                     column_number
                 )
 
+            # Move a tableau sequence
             elif source_type == "tableau":
 
                 source_column = self.selected[1]
                 start_index = self.selected[2]
 
                 if source_column != column_number:
+
                     moved = move_tableau_sequence(
                         state,
                         source_column,
@@ -705,6 +653,7 @@ class SolitaireGUI:
                         column_number
                     )
 
+            # Move a foundation card to tableau
             elif source_type == "foundation":
 
                 suit = self.selected[1]
@@ -716,113 +665,105 @@ class SolitaireGUI:
                 )
 
             if moved:
+
                 self.selected = None
                 return
 
-        if not destination:
+        # If a move was not completed, try selecting a card
+        if len(destination) == 0:
             return
 
         positions = self.get_card_positions(destination)
+
         clicked_index = None
 
+        # Find which visible card was clicked
         for index in range(len(destination) - 1, -1, -1):
 
-            if mouse_y >= positions[index]:
+            card_y = positions[index]
+
+            if mouse_y >= card_y:
+
                 clicked_index = index
                 break
 
         if clicked_index is None:
             return
 
-        if destination[clicked_index].face_up:
+        clicked_card = destination[clicked_index]
+
+        if clicked_card.face_up:
+
             self.selected = (
                 "tableau",
                 column_number,
                 clicked_index
             )
 
-    def handle_human_click(self, position):
+    # Handle mouse clicks
+    def handle_click(self, position):
 
         mouse_x, mouse_y = position
+        if mouse_x >= BOARD_WIDTH:
+            self.handle_solver_click(position)
+            return
 
-        if 35 <= mouse_x <= 150 and 35 <= mouse_y <= 145:
+        # Restart button
+        if 745 <= mouse_x <= 865 and 700 <= mouse_y <= 740:
+
+            self.restart()
+            return
+
+        # Block manual board changes while the solver or playback is active.
+        if self.worker is not None or self.auto_play:
+            return
+        if self.solution or self.measured is not None:
+            self.clear_solution()
+
+        # Stock pile
+        if 35 <= mouse_x <= 115 and 35 <= mouse_y <= 145:
+
             self.handle_stock_click()
             return
 
+        # Waste pile
         if 135 <= mouse_x <= 215 and 35 <= mouse_y <= 145:
+
             self.handle_waste_click()
             return
 
-        for index, suit in enumerate(SUITS):
+        # Foundation piles
+        for index in range(4):
 
             x = 475 + index * 105
 
-            if x <= mouse_x <= x + CARD_WIDTH and 35 <= mouse_y <= 145:
-                self.handle_foundation_click(suit)
-                return
+            if x <= mouse_x <= x + CARD_WIDTH:
 
+                if 35 <= mouse_y <= 145:
+
+                    self.handle_foundation_click(
+                        SUITS[index]
+                    )
+
+                    return
+
+        # Tableau columns
         for index in range(7):
 
             x = 35 + index * 120
 
-            if x <= mouse_x <= x + CARD_WIDTH and mouse_y >= 190:
-                self.handle_tableau_click(index, mouse_y)
-                return
+            if x <= mouse_x <= x + CARD_WIDTH:
 
-    # ---------------------------------------------------------
-    # Button handling
-    # ---------------------------------------------------------
+                if mouse_y >= 190:
 
-    def handle_click(self, position):
+                    self.handle_tableau_click(
+                        index,
+                        mouse_y
+                    )
 
-        mouse_x, mouse_y = position
+                    return
 
-        # Back to menu.
-        if 25 <= mouse_x <= 150 and 700 <= mouse_y <= 740:
-            self.return_to_menu = True
-            self.running = False
-            return
-
-        # Restart.
-        if 165 <= mouse_x <= 275 and 700 <= mouse_y <= 740:
-
-            self.game = SolitaireGame(seed=self.seed)
-            self.selected = None
-
-            if self.mode != "human":
-                self.start_solver()
-
-            return
-
-        if self.mode == "human":
-            self.handle_human_click(position)
-            return
-
-        if not self.solver_done or not self.solver_result:
-            return
-
-        if not self.solver_result["solved"]:
-            return
-
-        if 315 <= mouse_x <= 405 and 680 <= mouse_y <= 720:
-            self.playing = not self.playing
-            self.last_playback_time = pygame.time.get_ticks()
-
-        elif 420 <= mouse_x <= 495 and 680 <= mouse_y <= 720:
-            self.playing = False
-            self.advance_playback()
-            self.last_playback_time = pygame.time.get_ticks()
-
-        elif 510 <= mouse_x <= 600 and 680 <= mouse_y <= 720:
-            self.playback_delay = max(100, self.playback_delay - 100)
-
-        elif 615 <= mouse_x <= 705 and 680 <= mouse_y <= 720:
-            self.playback_delay = min(2000, self.playback_delay + 100)
-
-    # ---------------------------------------------------------
     # Main application loop
-    # ---------------------------------------------------------
-
     def run(self):
 
         while self.running:
@@ -830,44 +771,40 @@ class SolitaireGUI:
             for event in pygame.event.get():
 
                 if event.type == pygame.QUIT:
+
                     self.running = False
 
                 elif event.type == pygame.MOUSEBUTTONDOWN:
 
                     if event.button == 1:
+
                         self.handle_click(event.pos)
 
                 elif event.type == pygame.KEYDOWN:
 
-                    if event.key == pygame.K_ESCAPE:
-                        self.return_to_menu = True
-                        self.running = False
+                    if event.key == pygame.K_r:
 
-                    elif event.key == pygame.K_SPACE and self.mode != "human":
-                        if self.solver_done:
-                            self.playing = not self.playing
+                        self.restart()
+                    elif event.key == pygame.K_ESCAPE:
+                        self.stop_solver()
 
-                    elif event.key == pygame.K_RIGHT and self.mode != "human":
-                        if self.solver_done:
-                            self.playing = False
-                            self.advance_playback()
-
-                    elif event.key == pygame.K_r:
-                        self.game = SolitaireGame(seed=self.seed)
-                        self.selected = None
-
-                        if self.mode != "human":
-                            self.start_solver()
-
-            self.update_playback()
+            self.poll_solver()
+            if self.auto_play and pygame.time.get_ticks() >= self.next_play_at:
+                self.play_next_move()
+                self.next_play_at = pygame.time.get_ticks() + 180
             self.draw_board()
+
             self.clock.tick(60)
 
-        return "menu" if self.return_to_menu else None
+        if self.worker is not None:
+            self.cancel_event.set()
+            self.worker.join()
+        pygame.quit()
 
 
-def run_game(mode="human", seed=None):
+# Start the application
+def run_game():
 
-    application = SolitaireGUI(mode=mode, seed=seed)
-    return application.run()
+    application = SolitaireGUI()
 
+    application.run()
