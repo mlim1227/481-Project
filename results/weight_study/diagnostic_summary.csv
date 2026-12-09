@@ -1,0 +1,8 @@
+algorithm,attempts,unsuccessful,state_limit,time_limit,exhausted,cancelled,mean_max_foundations,mean_hidden_reduction,mean_duplicates,mean_peak_frontier,mean_max_depth
+Greedy / balanced,10,10,10,0,0,0,11.2,11,1243.8,673.3,79.7
+Greedy / foundation,10,10,10,0,0,0,14.9,13.6,1329,1003.4,104.6
+Greedy / hidden,10,10,10,0,0,0,13.5,12.7,1378.4,803.3,94.7
+Greedy / stock,10,10,10,0,0,0,2.8,6.9,1107.1,322.3,39.5
+Greedy / equal,10,10,10,0,0,0,2.8,6.9,1101.4,327.2,39.5
+A* / remaining+stock,10,10,10,0,0,0,5.5,2.5,409.1,1112.3,30.7
+A* / remaining-only,10,10,10,0,0,0,2.3,4.6,868.3,309.7,15.1

@@ -1,5 +1,3 @@
-"""Klondike Solitaire package and public card types."""
+"""Game rules and state representation for Solitaire."""
 
-from solitaire.cards import Card, Deck, RANKS, SUITS
-
-__all__ = ["Card", "Deck", "RANKS", "SUITS"]
+from .cards import Card, Deck

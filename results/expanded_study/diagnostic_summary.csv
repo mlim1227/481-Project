@@ -1,0 +1,5 @@
+algorithm,attempts,unsuccessful,state_limit,time_limit,exhausted,cancelled,mean_max_foundations,mean_hidden_reduction,mean_duplicates,mean_peak_frontier,mean_max_depth
+BFS,50,50,50,0,0,0,2.32,3.74,598.84,122.24,11.78
+DFS,50,49,49,0,0,0,14.04,15.06,729.32,1036.94,270.98
+A*,50,50,50,0,0,0,4.62,2.26,266.5,538.24,29.66
+Greedy,50,50,50,0,0,0,7.62,8.36,612.12,290.92,58.28

@@ -1,0 +1,25 @@
+{
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4
+  ],
+  "algorithms": [
+    "BFS",
+    "DFS",
+    "A*",
+    "Greedy"
+  ],
+  "max_states": 5000,
+  "time_limit_seconds": 5,
+  "python": "3.12.16",
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "search_information": "full",
+  "move_cost": 1,
+  "memory": "peak traced Python allocations in bytes, not total process RSS",
+  "runtime": "solver elapsed seconds, with tracemalloc enabled",
+  "states_explored": "non-stale states removed from frontier, including a goal",
+  "notes": "Initial pilot runs took place in the development environment while other validation work was ongoing. Rerun on an otherwise idle machine for final report timing."
+}
