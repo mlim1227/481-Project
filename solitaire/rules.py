@@ -292,6 +292,9 @@ def can_move_foundation_to_tableau(state, suit, destination):
 
     card = foundation[-1]
 
+    if not card.face_up:
+        return False
+
     column = state.tableau[destination]
 
     if len(column) == 0:
