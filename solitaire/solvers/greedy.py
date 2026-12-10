@@ -5,6 +5,7 @@ from itertools import count
 from time import perf_counter
 
 from solitaire.rules import get_legal_moves, apply_move
+from solitaire.analysis_view import candidate
 
 
 def _heuristic(state):
@@ -59,7 +60,7 @@ def _build_solution(parent, goal_key):
     return solution
 
 
-def solve(initial_state, max_states=50000, max_depth=300):
+def solve(initial_state, max_states=50000, max_depth=300, *, observer=None):
     """
     Solve a Solitaire state using Greedy Best-First Search.
 
@@ -130,8 +131,12 @@ def solve(initial_state, max_states=50000, max_depth=300):
         ) = heapq.heappop(frontier)
 
         states_explored += 1
+        observing = observer is not None and observer.wants_frame()
+        rows, accepted = [], []
 
         if current_state.is_won():
+            if observing:
+                observer.capture(current_state, states_explored, depth, rows, frontier, "Goal reached")
             solution = _build_solution(parent, current_key)
 
             return {
@@ -145,6 +150,9 @@ def solve(initial_state, max_states=50000, max_depth=300):
             }
 
         if depth >= max_depth:
+            if observing:
+                rows = [candidate("greedy", current_state, m, depth, "depth cutoff") for m in get_legal_moves(current_state)]
+                observer.capture(current_state, states_explored, depth, rows, frontier, "Depth cutoff")
             continue
 
         for move in get_legal_moves(current_state):
@@ -152,7 +160,12 @@ def solve(initial_state, max_states=50000, max_depth=300):
             next_state = apply_move(current_state, move)
             next_key = next_state.get_key()
 
-            if next_key in visited:
+            rejected = next_key in visited
+            if observing:
+                rows.append(candidate("greedy", current_state, move, depth, "duplicate" if rejected else "queued", next_state))
+                if not rejected:
+                    accepted.append(next_key)
+            if rejected:
                 continue
 
             visited.add(next_key)
@@ -169,6 +182,10 @@ def solve(initial_state, max_states=50000, max_depth=300):
                     depth + 1
                 )
             )
+
+        if observing:
+            observer.capture(current_state, states_explored, depth, rows, frontier,
+                             "Expanded" if accepted else "No new successors", accepted)
 
     return {
         "algorithm": "Greedy",

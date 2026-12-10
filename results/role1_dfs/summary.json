@@ -1,0 +1,52 @@
+{
+  "conditions": {
+    "seeds": [
+      0,
+      49
+    ],
+    "deals": 50,
+    "max_states": 1000,
+    "max_depth": 300,
+    "python": "3.13.5",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41"
+  },
+  "variants": {
+    "plain": {
+      "solved": 0,
+      "solve_rate_pct": 0.0,
+      "mean_runtime_ms": 226.7360502399606,
+      "median_runtime_ms": 220.70866900048713,
+      "mean_states_explored": 1000,
+      "mean_states_generated": 3290.8,
+      "duplicates_skipped_total": 81436,
+      "duplicate_rate_pct": 49.49313236902881,
+      "pooled_branching_factor": 4.240284506751881,
+      "mean_peak_frontier": 683.62,
+      "mean_max_depth": 299.7,
+      "mean_best_foundation_count": 5.56,
+      "mean_solution_length_wins_only": null,
+      "termination_counts": {
+        "max_states": 50
+      }
+    },
+    "ordered": {
+      "solved": 23,
+      "solve_rate_pct": 46.0,
+      "mean_runtime_ms": 237.96773875998042,
+      "median_runtime_ms": 248.9287599992167,
+      "mean_states_explored": 623.18,
+      "mean_states_generated": 3228.4,
+      "duplicates_skipped_total": 80155,
+      "duplicate_rate_pct": 49.65617643414694,
+      "pooled_branching_factor": 6.6023150231093295,
+      "mean_peak_frontier": 1023.26,
+      "mean_max_depth": 196.82,
+      "mean_best_foundation_count": 30.54,
+      "mean_solution_length_wins_only": 152.91304347826087,
+      "termination_counts": {
+        "max_states": 27,
+        "solved": 23
+      }
+    }
+  }
+}

@@ -1,5 +1,6 @@
 """Starting menu for the Klondike Solitaire application."""
 
+import secrets
 import pygame
 
 
@@ -17,7 +18,7 @@ LIGHT_GREEN = (190, 225, 195)
 
 class SolitaireMenu:
 
-    def __init__(self, screen=None):
+    def __init__(self, screen=None, seed=42):
         pygame.init()
 
         self.screen = screen or pygame.display.set_mode(
@@ -35,6 +36,10 @@ class SolitaireMenu:
 
         self.running = True
         self.selected_mode = None
+        self.seed_text = str(seed)
+        self.replace_seed = True
+        self.seed_rect = pygame.Rect(305, 204, 160, 30)
+        self.random_rect = pygame.Rect(475, 204, 115, 30)
 
         # Each button returns a mode identifier.
         self.buttons = [
@@ -143,13 +148,21 @@ class SolitaireMenu:
             (WIDTH // 2, 192)
         )
 
+        self.draw_text("Deal seed:", self.description_font, WHITE, (255, 219))
+        pygame.draw.rect(self.screen, BACKGROUND, self.seed_rect, border_radius=4)
+        pygame.draw.rect(self.screen, GOLD if self.replace_seed else WHITE, self.seed_rect, 1, border_radius=4)
+        self.draw_text(self.seed_text or "Random", self.description_font, WHITE,
+                       self.seed_rect.center)
+        pygame.draw.rect(self.screen, BUTTON, self.random_rect, border_radius=4)
+        self.draw_text("Random seed", self.description_font, WHITE,
+                       self.random_rect.center)
         mouse_position = pygame.mouse.get_pos()
 
         for button in self.buttons:
             self.draw_button(button, mouse_position)
 
         self.draw_text(
-            "Select a mode to begin",
+            "Click the seed box to replace it, or choose Random seed; then select a mode.",
             self.description_font,
             WHITE,
             (WIDTH // 2, 690)
@@ -158,6 +171,13 @@ class SolitaireMenu:
         pygame.display.flip()
 
     def handle_click(self, position):
+        if self.seed_rect.collidepoint(position):
+            self.replace_seed = True
+            return
+        if self.random_rect.collidepoint(position):
+            self.seed_text = str(secrets.randbelow(2**32))
+            self.replace_seed = True
+            return
         for button in self.buttons:
             if button["rect"].collidepoint(position):
                 self.selected_mode = button["mode"]
@@ -178,17 +198,30 @@ class SolitaireMenu:
                         self.handle_click(event.pos)
 
                 elif event.type == pygame.KEYDOWN:
-                    if event.key == pygame.K_ESCAPE:
+                    if event.key == pygame.K_BACKSPACE:
+                        self.seed_text = "" if self.replace_seed else self.seed_text[:-1]
+                        self.replace_seed = False
+                    elif event.key == pygame.K_a and event.mod & pygame.KMOD_CTRL:
+                        self.replace_seed = True
+                    elif event.unicode in "0123456789" and event.unicode and (self.replace_seed or len(self.seed_text) < 12):
+                        if self.replace_seed:
+                            self.seed_text = ""
+                        self.seed_text += event.unicode
+                        self.replace_seed = False
+                    elif event.key == pygame.K_ESCAPE:
                         self.running = False
                         self.selected_mode = None
 
             self.draw()
             self.clock.tick(60)
 
-        return self.selected_mode
+        if self.selected_mode is None:
+            return None
+        seed = int(self.seed_text) if self.seed_text else secrets.randbelow(2**32)
+        return self.selected_mode, seed
 
 
-def run_menu():
-    """Display the menu and return the selected mode."""
-    menu = SolitaireMenu()
+def run_menu(seed=42):
+    """Display the menu and return (mode, seed), or None."""
+    menu = SolitaireMenu(seed=seed)
     return menu.run()

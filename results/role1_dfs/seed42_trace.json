@@ -1,0 +1,152 @@
+[
+  {
+    "visit": 1,
+    "depth": 0,
+    "foundation_count": 0,
+    "children": [
+      {
+        "move": {
+          "type": "tableau_to_tableau",
+          "source": 2,
+          "start_index": 2,
+          "destination": 6
+        },
+        "priority": 1,
+        "outcome": "enqueued"
+      },
+      {
+        "move": {
+          "type": "draw_stock"
+        },
+        "priority": 3,
+        "outcome": "enqueued"
+      },
+      {
+        "move": {
+          "type": "tableau_to_tableau",
+          "source": 0,
+          "start_index": 0,
+          "destination": 2
+        },
+        "priority": 4,
+        "outcome": "enqueued"
+      }
+    ]
+  },
+  {
+    "visit": 2,
+    "depth": 1,
+    "foundation_count": 0,
+    "children": [
+      {
+        "move": {
+          "type": "tableau_to_tableau",
+          "source": 6,
+          "start_index": 6,
+          "destination": 2
+        },
+        "priority": 1,
+        "outcome": "enqueued"
+      },
+      {
+        "move": {
+          "type": "draw_stock"
+        },
+        "priority": 3,
+        "outcome": "enqueued"
+      },
+      {
+        "move": {
+          "type": "tableau_to_tableau",
+          "source": 0,
+          "start_index": 0,
+          "destination": 6
+        },
+        "priority": 4,
+        "outcome": "enqueued"
+      }
+    ]
+  },
+  {
+    "visit": 3,
+    "depth": 2,
+    "foundation_count": 0,
+    "children": [
+      {
+        "move": {
+          "type": "tableau_to_tableau",
+          "source": 6,
+          "start_index": 5,
+          "destination": 5
+        },
+        "priority": 1,
+        "outcome": "enqueued"
+      },
+      {
+        "move": {
+          "type": "draw_stock"
+        },
+        "priority": 3,
+        "outcome": "enqueued"
+      },
+      {
+        "move": {
+          "type": "tableau_to_tableau",
+          "source": 0,
+          "start_index": 0,
+          "destination": 2
+        },
+        "priority": 4,
+        "outcome": "enqueued"
+      }
+    ]
+  },
+  {
+    "visit": 4,
+    "depth": 3,
+    "foundation_count": 0,
+    "children": [
+      {
+        "move": {
+          "type": "draw_stock"
+        },
+        "priority": 3,
+        "outcome": "enqueued"
+      },
+      {
+        "move": {
+          "type": "tableau_to_tableau",
+          "source": 0,
+          "start_index": 0,
+          "destination": 2
+        },
+        "priority": 4,
+        "outcome": "enqueued"
+      }
+    ]
+  },
+  {
+    "visit": 5,
+    "depth": 4,
+    "foundation_count": 0,
+    "children": [
+      {
+        "move": {
+          "type": "draw_stock"
+        },
+        "priority": 3,
+        "outcome": "enqueued"
+      },
+      {
+        "move": {
+          "type": "tableau_to_tableau",
+          "source": 0,
+          "start_index": 0,
+          "destination": 2
+        },
+        "priority": 4,
+        "outcome": "enqueued"
+      }
+    ]
+  }
+]

@@ -74,9 +74,8 @@ limits, stock cycles, and legal solution replay. The seed-42 DFS and Greedy
 solutions are replayed move by move, checking card conservation, pile ordering,
 visibility, and a valid winning state. The GUI has not been manually tested.
 
-A* currently hard-codes `"reason": "Not Solved"` in its final return, ignoring
-the local `reason` variable. Two strict expected-failure tests record the issue;
-its search implementation was not changed. Suggested fix for the A* owner:
-replace the hard-coded value with `reason`, then remove the xfail decorator and
-run the tests. BFS and Greedy also currently do not distinguish depth cutoffs
-from frontier exhaustion. These are follow-up items, not changes in this patch.
+The latest supplied repository already fixed the A* failure reason and enabled
+the two tests; all 106 pre-existing tests pass. BFS and Greedy still do not
+distinguish depth cutoffs from frontier exhaustion. Their implementations were
+left unchanged. See `role1_evaluation.md` for the DFS instrumentation and
+50-deal experiment added in this update.

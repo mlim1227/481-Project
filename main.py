@@ -8,16 +8,16 @@ from solitaire.gui import run_game
 
 def main():
 
+    seed = 42
     while True:
 
-        mode = run_menu()
+        selection = run_menu(seed=seed)
 
         # Exit if the user closes the menu.
-        if mode is None:
+        if selection is None:
             break
 
-        # Use the same initial deal for every algorithm comparison.
-        seed = 42 if mode != "human" else None
+        mode, seed = selection
 
         result = run_game(
             mode=mode,
