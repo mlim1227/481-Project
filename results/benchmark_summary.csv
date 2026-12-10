@@ -1,0 +1,5 @@
+algorithm,deals_tested,verified_wins,failures,win_rate_percent,average_runtime_seconds,average_states_explored,average_solution_length
+BFS,10,0,10,0.0,14.482332,50000,
+DFS,10,6,4,60.0,8.681958,22697.8,168.5
+Greedy,10,6,4,60.0,11.190725,21567.9,136.67
+A*,10,0,10,0.0,15.004901,50000,
