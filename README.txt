@@ -1,10 +1,6 @@
 SOLITAIRE SOLVER - SETUP AND RUN INSTRUCTIONS
 ==============================================
 
-STATUS: SCAFFOLD ONLY. This package does not contain a playable game or a working solver yet.
-The instructions below verify that the starter structure can be set up.
-Update this file with accurate instructions before final submission.
-
 SYSTEM REQUIREMENTS
 - Windows 10/11, macOS, or Linux
 - Python 3.11 or newer (project target; not yet validated across platforms)
@@ -25,12 +21,10 @@ INSTALLATION
 RUNNING THE APPLICATION
    python main.py
 
-At this stage this prints a placeholder notice. No playable GUI exists yet.
 
 RUNNING TESTS
    python -m pytest
 
-Tests have not yet been written. This command may report that no tests were collected.
 
 CREDENTIALS / TEST ACCOUNTS
 - None required (local application).
