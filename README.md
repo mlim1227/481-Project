@@ -29,7 +29,7 @@ A CPSC 481 Artificial Intelligence group project exploring **Breadth-First Searc
 
 ## Setup and running
 
-See [`README.txt`](README.txt) for installation steps and the exact commands. For now, `python main.py` prints a scaffold-only notice; it does **not** start a playable game.
+See [`README.txt`](README.txt) for installation steps and the exact commands.
 
 ## Team workflow
 
